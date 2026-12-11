@@ -85,6 +85,45 @@
     return page;
   }
 
+  function closingLetterPages(letter) {
+    const groups = letter.pages || [];
+    return groups.map(function (paragraphs, i) {
+      const first = i === 0;
+      const last = i === groups.length - 1;
+      const page = el("div", "page page-letter page-closing");
+      const inner = el("div", "page-inner letter-inner closing-inner");
+      const text = el("div", "letter-text");
+
+      if (first && letter.greeting) text.appendChild(el("p", "letter-greeting", letter.greeting));
+      paragraphs.forEach(function (p) { text.appendChild(el("p", "letter-para", p)); });
+      if (last) {
+        if (letter.signoff) text.appendChild(el("p", "letter-signoff", letter.signoff));
+        if (letter.signature) text.appendChild(el("p", "letter-signature", letter.signature));
+        if (letter.dedication) text.appendChild(el("p", "letter-dedication", letter.dedication));
+      } else {
+        text.appendChild(el("p", "letter-more", "turn the page \u2665"));
+      }
+
+      inner.appendChild(text);
+      inner.appendChild(lily(i % 2 ? "left" : "right"));
+      redHearts(inner, 2);
+      page.appendChild(inner);
+      return page;
+    });
+  }
+
+  function fitLetters() {
+    bookEl.querySelectorAll(".letter-text").forEach(function (text) {
+      text.style.fontSize = "";
+      if (!text.clientHeight) return;
+      let size = parseFloat(getComputedStyle(text).fontSize);
+      while (text.scrollHeight > text.clientHeight && size > 10) {
+        size -= 0.5;
+        text.style.fontSize = size + "px";
+      }
+    });
+  }
+
   function polaroid(src, alt, tapeIndex) {
     const card = el("div", "polaroid");
     card.appendChild(el("span", "tape tape-" + (tapeIndex % 4)));
@@ -153,6 +192,7 @@
     (data.pages || []).forEach(function (item, i) {
       pages.push(photoPage(item, i + 1));
     });
+    if (data.closingLetter) pages.push.apply(pages, closingLetterPages(data.closingLetter));
     // Two-page spreads need an even total so the back cover lands on its own side.
     if ((pages.length + 1) % 2 !== 0) pages.push(blankPage());
     pages.push(backCover(data.endNote));
@@ -205,8 +245,10 @@
     flip.loadFromHTML(bookEl.querySelectorAll(".page"));
     statusEl.hidden = true;
 
-    flip.on("flip", function () { updateCounter(flip); });
-    flip.on("changeOrientation", function () { updateCounter(flip); });
+    flip.on("flip", function () { updateCounter(flip); fitLetters(); });
+    flip.on("changeOrientation", function () { updateCounter(flip); fitLetters(); });
+    flip.on("changeState", function (e) { if (e.data === "read") fitLetters(); });
+    window.addEventListener("resize", fitLetters);
     prevBtn.addEventListener("click", function () { flip.flipPrev(); });
     nextBtn.addEventListener("click", function () { flip.flipNext(); });
     document.addEventListener("keydown", function (e) {
@@ -215,6 +257,7 @@
     });
 
     updateCounter(flip);
+    fitLetters();
   }
 
   /* ---------- Unlocking ---------- */
